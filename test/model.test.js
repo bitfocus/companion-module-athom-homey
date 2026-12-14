@@ -122,3 +122,28 @@ test('Homey variables with clashing names get separate ids', async () => {
 	assert.equal(logicVariableId(all.a, all), 'var_score')
 	assert.equal(logicVariableId(all.b, all), 'var_score_bbb222')
 })
+
+test('compare values, including "is one of"', async () => {
+	const { compareValue } = await import('../src/feedbacks.js')
+	assert.ok(compareValue(42, 'gte', '40'))
+	assert.ok(compareValue(21.5, 'eq', '21,5'))
+	assert.ok(compareValue('heat', 'in', 'cool, Heat ,auto'))
+	assert.ok(!compareValue('off', 'in', 'heat, auto'))
+	assert.ok(compareValue(50, 'in', '25, 50, 75'))
+	assert.ok(compareValue(true, 'in', 'true'))
+	assert.ok(!compareValue('heat', 'in', ''))
+	assert.ok(!compareValue(undefined, 'ne', 'x'))
+	assert.ok(compareValue('on', 'ne', 'off'))
+})
+
+test('match all, any or none over several devices', async () => {
+	const { matchDevices } = await import('../src/feedbacks.js')
+	const on = { a: true, b: false }
+	const test = (id) => on[id] === true
+	assert.ok(!matchDevices(['a', 'b'], 'all', test))
+	assert.ok(matchDevices(['a', 'b'], 'any', test))
+	assert.ok(!matchDevices(['a', 'b'], 'none', test))
+	assert.ok(matchDevices(['b'], 'none', test))
+	assert.ok(!matchDevices([], 'all', test))
+	assert.ok(!matchDevices([], 'none', test))
+})

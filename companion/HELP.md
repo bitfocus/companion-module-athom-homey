@@ -58,7 +58,9 @@ Use the zone filter and the default variable setting to keep big installations l
 
 - **Device is on**
 - **Device is unavailable**: Homey cannot reach the device
-- **Device capability compares to a value**: =, ≠, >, ≥, <, ≤ on any capability
+- **Device capability compares to a value**: =, ≠, >, ≥, <, ≤ or _is one of_ on any capability. _Is one of_ takes a comma separated list, for example `heat, auto`
+- **Several devices are on**: one feedback for a group of devices, true when all, at least one or none of them are on. Add or remove devices in the list instead of stacking one feedback per device
+- **Several devices: capability compares to a value**: the same comparison on several devices at once, with all, at least one or none of them matching. Example: all disco lights dimmed to at least 50 %
 - **Device capability value**: reports the value itself (levels in %), for feedback variables in Buttons and value feedbacks in Companion
 - **Connected to Homey**: the realtime connection is up
 

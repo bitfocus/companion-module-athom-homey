@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0
+
+First stable release.
+
+- New feedback _Several devices are on_: one check for a group of devices (all, at least one or none of them on), chosen in a multi-select list. Adding or removing a device no longer means adding or removing a feedback.
+- New feedback _Several devices: capability compares to a value_: compares the same capability on several devices, with all, at least one or none of them matching.
+- _Device capability compares to a value_ has a new operator _is one of_ with a comma separated list, for example `heat, auto`.
+- A feedback that follows several devices is re-evaluated when any of them changes, and only then.
+
 ## 0.3.1
 
 - Encoders: writes to the same device capability are merged while one is in flight, so a fast turn sends a few writes ending on the right level instead of one per click.

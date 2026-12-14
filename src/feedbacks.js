@@ -1,6 +1,87 @@
 import { combineRgb } from '@companion-module/base'
 import { displayValue } from './model.js'
 
+const OPERATORS = [
+	{ id: 'eq', label: '=' },
+	{ id: 'ne', label: '≠' },
+	{ id: 'gt', label: '>' },
+	{ id: 'gte', label: '≥' },
+	{ id: 'lt', label: '<' },
+	{ id: 'lte', label: '≤' },
+	{ id: 'in', label: 'is one of (comma separated)' },
+]
+
+/**
+ * Compares the value Companion shows for a capability with the expected text.
+ * Numbers compare as numbers (a comma is read as a decimal point), everything else as
+ * case-insensitive text. With "is one of" the expected text is a comma separated list,
+ * so decimals in that list are written with a dot.
+ * @param {string | number | boolean | undefined} actual
+ * @param {string} operator
+ * @param {unknown} expectedRaw
+ * @returns {boolean}
+ */
+export function compareValue(actual, operator, expectedRaw) {
+	if (actual === undefined) return false
+	const expected = String(expectedRaw ?? '').trim()
+	if (operator === 'in') {
+		return expected
+			.split(',')
+			.map((v) => v.trim())
+			.filter(Boolean)
+			.some((item) => compareValue(actual, 'eq', item))
+	}
+	if (typeof actual === 'number') {
+		const n = Number(expected.replace(',', '.'))
+		if (!Number.isFinite(n)) return false
+		switch (operator) {
+			case 'ne':
+				return actual !== n
+			case 'gt':
+				return actual > n
+			case 'gte':
+				return actual >= n
+			case 'lt':
+				return actual < n
+			case 'lte':
+				return actual <= n
+			default:
+				return actual === n
+		}
+	}
+	const equal = String(actual).toLowerCase() === expected.toLowerCase()
+	return operator === 'ne' ? !equal : operator === 'eq' ? equal : false
+}
+
+/**
+ * Applies all / any / none over the selected devices. An empty selection is never true.
+ * @param {string[]} ids
+ * @param {string} match
+ * @param {(id: string) => boolean} test
+ */
+export function matchDevices(ids, match, test) {
+	if (!ids.length) return false
+	if (match === 'any') return ids.some(test)
+	if (match === 'none') return !ids.some(test)
+	return ids.every(test)
+}
+
+/** @param {unknown} value value of a multidropdown option */
+const idList = (value) => [...new Set((Array.isArray(value) ? value : value ? [value] : []).map(String))]
+
+/** @param {string[]} labels all / any / none */
+const matchOption = ([all, any, none]) => ({
+	type: 'dropdown',
+	id: 'match',
+	label: 'True when',
+	default: 'all',
+	choices: [
+		{ id: 'all', label: all },
+		{ id: 'any', label: any },
+		{ id: 'none', label: none },
+	],
+})
+
 /**
  * Every device feedback records which device it follows, so a change to one device
  * re-evaluates only the buttons that show that device.
@@ -71,14 +152,7 @@ export function getFeedbackDefinitions(self) {
 					id: 'operator',
 					label: 'Is',
 					default: 'eq',
-					choices: [
-						{ id: 'eq', label: '=' },
-						{ id: 'ne', label: '≠' },
-						{ id: 'gt', label: '>' },
-						{ id: 'gte', label: '≥' },
-						{ id: 'lt', label: '<' },
-						{ id: 'lte', label: '≤' },
-					],
+					choices: OPERATORS,
 				},
 				{ type: 'textinput', id: 'value', label: 'Value', default: 'true' },
 			],
@@ -88,29 +162,65 @@ export function getFeedbackDefinitions(self) {
 				const capabilityId = String(options.capability)
 				self.trackFeedback(fb.id, deviceId)
 				const cap = self.devices[deviceId]?.capabilitiesObj?.[capabilityId]
-				const actual = displayValue(capabilityId, cap)
-				if (actual === undefined) return false
-				const expected = String(options.value ?? '').trim()
-				if (typeof actual === 'number') {
-					const n = Number(expected.replace(',', '.'))
-					if (!Number.isFinite(n)) return false
-					switch (options.operator) {
-						case 'ne':
-							return actual !== n
-						case 'gt':
-							return actual > n
-						case 'gte':
-							return actual >= n
-						case 'lt':
-							return actual < n
-						case 'lte':
-							return actual <= n
-						default:
-							return actual === n
-					}
-				}
-				const equal = String(actual).toLowerCase() === expected.toLowerCase()
-				return options.operator === 'ne' ? !equal : options.operator === 'eq' ? equal : false
+				return compareValue(displayValue(capabilityId, cap), String(options.operator), options.value)
+			},
+			unsubscribe: untrack,
+		},
+
+		devices_on: {
+			type: 'boolean',
+			name: 'Several devices are on',
+			description:
+				'One check for a group of devices, for example that all disco lights are on. Add or remove devices in the list instead of stacking feedbacks.',
+			defaultStyle: { bgcolor: combineRgb(0, 153, 51), color: combineRgb(255, 255, 255) },
+			options: [
+				{ type: 'multidropdown', id: 'devices', label: 'Devices', choices: ch.onoff, default: [] },
+				matchOption(['All of them are on', 'At least one is on', 'All of them are off']),
+			],
+			callback: (fb) => {
+				const ids = idList(fb.options.devices)
+				self.trackFeedback(fb.id, ids)
+				return matchDevices(
+					ids,
+					String(fb.options.match),
+					(id) => self.devices[id]?.capabilitiesObj?.onoff?.value === true,
+				)
+			},
+			unsubscribe: untrack,
+		},
+
+		devices_compare: {
+			type: 'boolean',
+			name: 'Several devices: capability compares to a value',
+			description:
+				'Compares the same capability on several devices (levels such as dim and volume in %). "Is one of" takes a comma separated list, for example: heat, auto',
+			defaultStyle: { bgcolor: combineRgb(0, 102, 204), color: combineRgb(255, 255, 255) },
+			options: [
+				{ type: 'multidropdown', id: 'devices', label: 'Devices', choices: ch.all, default: [] },
+				{
+					type: 'dropdown',
+					id: 'capability',
+					label: 'Capability',
+					choices: ch.capabilityIds,
+					default: 'onoff',
+					allowCustom: true,
+				},
+				{ type: 'dropdown', id: 'operator', label: 'Is', default: 'eq', choices: OPERATORS },
+				{ type: 'textinput', id: 'value', label: 'Value', default: 'true' },
+				matchOption(['All of them match', 'At least one matches', 'None of them match']),
+			],
+			callback: (fb) => {
+				const { options } = fb
+				const ids = idList(options.devices)
+				const capabilityId = String(options.capability)
+				self.trackFeedback(fb.id, ids)
+				return matchDevices(ids, String(options.match), (id) =>
+					compareValue(
+						displayValue(capabilityId, self.devices[id]?.capabilitiesObj?.[capabilityId]),
+						String(options.operator),
+						options.value,
+					),
+				)
 			},
 			unsubscribe: untrack,
 		},

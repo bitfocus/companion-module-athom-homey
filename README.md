@@ -5,7 +5,7 @@ A [Bitfocus Companion](https://bitfocus.io/companion) and [Bitfocus Buttons](htt
 It reads every device, zone, flow, mood and logic variable from the Homey Web API and keeps buttons in step with the real device state over Homey's realtime connection, falling back to polling when realtime is unavailable.
 
 - Actions: on/off/toggle, dim, light colour and temperature, thermostat target, any settable capability, start flow, set mood, set Homey variable
-- Feedbacks: device on, device unavailable, compare any capability, connected
+- Feedbacks: device on, device unavailable, compare any capability (also "is one of"), several devices on, compare a capability on several devices, capability value, connected
 - Variables: every capability of every device in the selected zones, plus Homey variables
 - Presets: per-zone toggles, dimmer and thermostat buttons, flows and moods
 

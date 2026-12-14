@@ -82,7 +82,7 @@ export default class HomeyInstance extends InstanceBase {
 
 		/** @type {Map<string, Set<string>>} deviceId → feedback instance ids */
 		this.feedbacksByDevice = new Map()
-		/** @type {Map<string, string>} feedback instance id → deviceId */
+		/** @type {Map<string, Set<string>>} feedback instance id → device ids it follows */
 		this.deviceByFeedback = new Map()
 	}
 
@@ -588,27 +588,33 @@ export default class HomeyInstance extends InstanceBase {
 	// ---------------------------------------------------------------- feedback index
 
 	/**
+	 * Records which devices a feedback follows, so a change to one of them re-evaluates it.
 	 * @param {string} feedbackId instance id
-	 * @param {string} deviceId
+	 * @param {string | string[]} deviceIds
 	 */
-	trackFeedback(feedbackId, deviceId) {
+	trackFeedback(feedbackId, deviceIds) {
+		const next = new Set(Array.isArray(deviceIds) ? deviceIds.map(String) : [String(deviceIds)])
 		const prev = this.deviceByFeedback.get(feedbackId)
-		if (prev === deviceId) return
-		if (prev) this.feedbacksByDevice.get(prev)?.delete(feedbackId)
-		this.deviceByFeedback.set(feedbackId, deviceId)
-		let set = this.feedbacksByDevice.get(deviceId)
-		if (!set) this.feedbacksByDevice.set(deviceId, (set = new Set()))
-		set.add(feedbackId)
+		if (prev && prev.size === next.size && [...next].every((id) => prev.has(id))) return
+		this.untrackFeedback(feedbackId)
+		this.deviceByFeedback.set(feedbackId, next)
+		for (const deviceId of next) {
+			let set = this.feedbacksByDevice.get(deviceId)
+			if (!set) this.feedbacksByDevice.set(deviceId, (set = new Set()))
+			set.add(feedbackId)
+		}
 	}
 
 	/** @param {string} feedbackId instance id */
 	untrackFeedback(feedbackId) {
-		const deviceId = this.deviceByFeedback.get(feedbackId)
-		if (!deviceId) return
+		const deviceIds = this.deviceByFeedback.get(feedbackId)
+		if (!deviceIds) return
 		this.deviceByFeedback.delete(feedbackId)
-		const set = this.feedbacksByDevice.get(deviceId)
-		set?.delete(feedbackId)
-		if (set && !set.size) this.feedbacksByDevice.delete(deviceId)
+		for (const deviceId of deviceIds) {
+			const set = this.feedbacksByDevice.get(deviceId)
+			set?.delete(feedbackId)
+			if (set && !set.size) this.feedbacksByDevice.delete(deviceId)
+		}
 	}
 
 	// ---------------------------------------------------------------- writes
