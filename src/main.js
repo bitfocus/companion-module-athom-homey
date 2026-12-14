@@ -17,13 +17,6 @@ const FLUSH_MS = 100
 /** Polling the full device list of a large home every few seconds is heavy; poll it less often. */
 const LARGE_HOME_DEVICES = 200
 const LARGE_HOME_MIN_POLL_MS = 30000
-const ALL_FEEDBACK_IDS = [
-	'device_on',
-	'device_available',
-	'capability_compare',
-	'capability_value',
-	'realtime_connected',
-]
 const REQUIRED_URIS = ['homey:manager:devices']
 const OPTIONAL_URIS = ['homey:manager:logic', 'homey:manager:zones', 'homey:manager:flow', 'homey:manager:moods']
 
@@ -56,6 +49,8 @@ export default class HomeyInstance extends InstanceBase {
 		this.system = null
 		this.homeyName = ''
 		this.model = buildModel({}, {}, {})
+		/** @type {string[]} */
+		this.feedbackIds = []
 		this.generation = 0
 		/** @type {Set<NodeJS.Timeout>} */
 		this.timers = new Set()
@@ -210,7 +205,8 @@ export default class HomeyInstance extends InstanceBase {
 		const system = await client.getSystem()
 		if (gen !== this.generation) return
 		this.system = system
-		if (!client.homeyId && system?.cloudId) client.homeyId = system.cloudId
+		// The stored id may belong to a Homey this connection pointed at before; the realtime handshake needs this one.
+		if (system?.cloudId) client.homeyId = system.cloudId
 		if (system?.cloudId && this.config.homeyId !== system.cloudId) {
 			this.config = { ...this.config, homeyId: system.cloudId }
 			this.saveConfig(this.config, this.secrets)
@@ -565,7 +561,8 @@ export default class HomeyInstance extends InstanceBase {
 		}
 		for (const [id, value] of Object.entries(values)) this.sentValues.set(id, value)
 		this.setVariableValues(values)
-		this.checkFeedbacks(...ALL_FEEDBACK_IDS)
+		const [firstFeedback, ...otherFeedbacks] = this.feedbackIds
+		if (firstFeedback) this.checkFeedbacks(firstFeedback, ...otherFeedbacks)
 		const client = this.client
 		if (client?.realtimeConnected)
 			void client.setDeviceSubscriptions(this.model.prefixes.keys()).then((failed) => {
@@ -579,7 +576,9 @@ export default class HomeyInstance extends InstanceBase {
 
 	registerDefinitions() {
 		this.setActionDefinitions(getActionDefinitions(this))
-		this.setFeedbackDefinitions(getFeedbackDefinitions(this))
+		const feedbacks = getFeedbackDefinitions(this)
+		this.feedbackIds = Object.keys(feedbacks)
+		this.setFeedbackDefinitions(feedbacks)
 		this.setVariableDefinitions(getVariableDefinitions(this))
 		const { structure, presets } = getPresets(this)
 		this.setPresetDefinitions(structure, presets)

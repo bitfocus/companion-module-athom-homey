@@ -8,6 +8,7 @@ First stable release.
 - New feedback _Several devices: capability compares to a value_: compares the same capability on several devices, with all, at least one or none of them matching.
 - _Device capability compares to a value_ has a new operator _is one of_ with a comma separated list, for example `heat, auto`.
 - A feedback that follows several devices is re-evaluated when any of them changes, and only then.
+- Realtime updates now work after the connection is pointed at a different Homey: the realtime session uses the Homey ID of the Homey it reaches, not the one stored earlier.
 
 ## 0.3.1
 
