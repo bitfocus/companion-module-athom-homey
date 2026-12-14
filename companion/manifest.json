@@ -1,0 +1,31 @@
+{
+	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
+	"type": "connection",
+	"id": "athom-homey",
+	"name": "Athom Homey",
+	"shortname": "Homey",
+	"description": "Control Homey Pro devices, flows, moods and variables with realtime feedback",
+	"version": "0.0.0",
+	"license": "MIT",
+	"repository": "git+https://github.com/bitfocus/companion-module-athom-homey.git",
+	"bugs": "https://github.com/bitfocus/companion-module-athom-homey/issues",
+	"maintainers": [
+		{
+			"name": "Tarald Moe Bjølseth",
+			"email": "tarald@bitfocus.io"
+		}
+	],
+	"legacyIds": [],
+	"runtime": {
+		"type": "node22",
+		"api": "nodejs-ipc",
+		"apiVersion": "0.0.0",
+		"entrypoint": "../main.js",
+		"permissions": {
+			"filesystem": true
+		}
+	},
+	"manufacturer": "Athom",
+	"products": ["Homey Pro"],
+	"keywords": ["Homey", "smart home", "home automation", "Z-Wave", "Zigbee", "lights"]
+}
