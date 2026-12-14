@@ -1,6 +1,6 @@
 {
 	"name": "athom-homey",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"type": "module",
 	"main": "main.js",
 	"scripts": {
@@ -15,7 +15,7 @@
 		"url": "git+https://github.com/bitfocus/companion-module-athom-homey.git"
 	},
 	"engines": {
-		"node": "^22.20"
+		"node": "^26"
 	},
 	"dependencies": {
 		"@companion-module/base": "~2.1.3",
